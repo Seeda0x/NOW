@@ -1,0 +1,1575 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amazon Now KSA — Coverage &amp; Dark Store Explorer</title>
+
+  <!-- Inter & IBM Plex Sans Arabic Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'IBM Plex Sans Arabic', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif']
+          },
+          colors: {
+            amzblue: '#0073FF',
+            amzbluedark: '#005CE6',
+            surface: '#FFFFFF',
+            coolbg: '#F4F7FB',
+            ink: '#0F172A',
+            muted: '#64748B',
+            serv: '#059669',
+            edge: '#D97706',
+            unserv: '#EF4444',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Leaflet 1.9.4 (Zero API Key, Iframe & Blob-Safe) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: 'Inter', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background-color: #F4F7FB;
+      color: #0F172A;
+    }
+    html[dir="rtl"], html[dir="rtl"] body, html[dir="rtl"] .leaflet-popup-content-wrapper {
+      font-family: 'IBM Plex Sans Arabic', 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Subtle Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Leaflet Popup & Controls Styling */
+    .leaflet-popup-content-wrapper {
+      background: #FFFFFF;
+      color: #0F172A;
+      border: 1px solid #E2E8F0;
+      border-radius: 14px;
+      box-shadow: 0 14px 32px -6px rgba(15, 23, 42, 0.18), 0 4px 10px -2px rgba(15, 23, 42, 0.08);
+      padding: 2px;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .leaflet-popup-content {
+      margin: 10px 12px;
+    }
+    .leaflet-popup-tip {
+      background: #FFFFFF;
+    }
+    .leaflet-control-zoom {
+      border-radius: 12px !important;
+      border: 1px solid #E2E8F0 !important;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1) !important;
+      overflow: hidden;
+    }
+    .leaflet-control-zoom a {
+      width: 34px !important;
+      height: 34px !important;
+      line-height: 34px !important;
+      color: #0F172A !important;
+      font-weight: 700 !important;
+    }
+    .leaflet-control-zoom a:hover {
+      background: #F1F5F9 !important;
+      color: #0073FF !important;
+    }
+
+    /* Custom Dark Store Lightning Markers */
+    .hub-marker {
+      width: 32px;
+      height: 32px;
+      border-radius: 9999px;
+      background: #0073FF;
+      border: 2.5px solid #FFFFFF;
+      box-shadow: 0 3px 10px rgba(0, 115, 255, 0.42), 0 1px 3px rgba(15, 23, 42, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .hub-marker:hover {
+      transform: scale(1.2);
+      box-shadow: 0 0 0 5px rgba(0, 115, 255, 0.22), 0 6px 16px rgba(0, 115, 255, 0.5);
+    }
+    .hub-marker.afn {
+      background: #0D9488;
+      box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.22), 0 3px 10px rgba(13, 148, 136, 0.45);
+    }
+    .hub-marker.superstore {
+      background: #D97706;
+      border-color: #FEF3C7;
+      box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.28), 0 4px 12px rgba(217, 119, 6, 0.48);
+    }
+
+    /* Pulsing Selected User Pin */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      75% { transform: scale(2.4); opacity: 0; }
+      100% { transform: scale(2.4); opacity: 0; }
+    }
+    .user-pin-wrap {
+      position: relative;
+      width: 22px;
+      height: 22px;
+    }
+    .user-pin-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: #0073FF;
+      animation: pulse-ring 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+    .user-pin-core {
+      position: absolute;
+      inset: 3px;
+      border-radius: 9999px;
+      background: #0073FF;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+    }
+
+    /* Crosshair cursor when Pin on Map mode is active */
+    .pin-mode-active .leaflet-container {
+      cursor: crosshair !important;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden bg-coolbg text-ink">
+
+  <!-- ==================== TOP BRAND HEADER (64px) ==================== -->
+  <header class="h-16 shrink-0 bg-amzblue text-white px-3 sm:px-5 flex items-center justify-between gap-3 shadow-md z-[1050]">
+    <!-- Left: Inline Amazon Now Logo + Title -->
+    <div class="flex items-center gap-3 min-w-0">
+      <button id="mobileMenuBtn" class="md:hidden p-2 rounded-xl bg-white/15 hover:bg-white/25 transition" aria-label="Toggle Sidebar">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+      </button>
+
+      <!-- Custom Inline SVG Recreation of Amazon Now Logo -->
+      <div class="w-11 h-11 rounded-xl bg-amzblue border border-white/25 shadow-sm flex items-center justify-center shrink-0 overflow-hidden">
+        <svg viewBox="0 0 120 120" class="w-10 h-10" xmlns="http://www.w3.org/2000/svg" aria-label="Amazon Now Logo">
+          <rect width="120" height="120" rx="24" fill="#0073FF"/>
+          <text x="60" y="42" text-anchor="middle" fill="#FFFFFF" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="23" letter-spacing="-0.8">amazon</text>
+          <text x="27" y="75" text-anchor="middle" fill="#FFFFFF" font-family="Inter, Arial, sans-serif" font-weight="800" font-style="italic" font-size="33">n</text>
+          <ellipse cx="59" cy="64" rx="14.5" ry="13.5" transform="rotate(-8 59 64)" fill="#FFFFFF"/>
+          <polygon points="62,52 52,65 59,65 56,76 66,63 59,63" fill="#0073FF"/>
+          <text x="92" y="75" text-anchor="middle" fill="#FFFFFF" font-family="Inter, Arial, sans-serif" font-weight="800" font-style="italic" font-size="33">w</text>
+          <path d="M 22 86 Q 58 106 94 87" fill="none" stroke="#FFFFFF" stroke-width="5.2" stroke-linecap="round"/>
+          <path d="M 85 84 L 97 86 L 92 97" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <div class="min-w-0">
+        <h1 id="hdrTitle" class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">Amazon Now KSA</h1>
+        <p id="hdrSubtitle" class="text-[11px] sm:text-xs text-blue-100 font-medium leading-tight truncate">Coverage &amp; Dark Store Explorer</p>
+      </div>
+    </div>
+
+    <!-- Right: Compact Live Stats Pills + Language Toggle -->
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 backdrop-blur-sm text-xs font-semibold">
+        <span class="w-2 h-2 rounded-full bg-emerald-300"></span>
+        <span id="hdrStores">59</span> <span id="hdrStoresLabel">Dark Stores</span>
+      </div>
+      <div class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 backdrop-blur-sm text-xs font-semibold">
+        <span id="hdrCitiesLabel">11 Cities</span>
+      </div>
+      <div class="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 backdrop-blur-sm text-xs font-semibold">
+        <span id="hdrDistricts">350+</span> <span id="hdrDistrictsLabel">Serviceable Districts</span>
+      </div>
+
+      <!-- Language Toggle Button -->
+      <button id="langToggleBtn"
+        class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-amzblue hover:bg-blue-50 font-bold text-xs shadow-sm transition cursor-pointer"
+        aria-label="Switch Language">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"/>
+        </svg>
+        <span id="langToggleText">العربية</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <div class="relative flex flex-1 min-h-0 w-full overflow-hidden">
+
+    <!-- Mobile Backdrop -->
+    <div id="mobileBackdrop" class="hidden md:hidden fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-[1010]"></div>
+
+    <!-- ==================== LEFT/START SIDEBAR ==================== -->
+    <aside id="sidebar"
+      class="fixed md:relative inset-y-0 start-0 top-16 md:top-0 z-[1020] w-[92vw] max-w-[390px] md:w-[390px] flex flex-col bg-surface border-e border-slate-200 shadow-2xl md:shadow-none transform -translate-x-full md:translate-x-0 transition-transform duration-200 ease-out overflow-hidden">
+
+      <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+        <!-- 1. CHECK YOUR LOCATION CARD -->
+        <section class="rounded-2xl bg-coolbg border border-slate-200/90 p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="lblCheckLocation" class="text-xs font-extrabold uppercase tracking-wider text-ink">Check Your Location</h2>
+            <span id="lblClickMapHint" class="text-[10px] font-semibold text-amzblue bg-amzblue/10 px-2 py-0.5 rounded-full">Click map anytime</span>
+          </div>
+
+          <!-- Unified Search Input -->
+          <div class="relative">
+            <svg class="w-4 h-4 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+            <input id="unifiedSearch" type="text" autocomplete="off"
+              placeholder="District, city, Hub ID, lat,lng or Maps URL..."
+              class="w-full rounded-xl bg-white border border-slate-300 ps-9 pe-9 py-2.5 text-xs sm:text-sm text-ink placeholder-slate-400 focus:outline-none focus:border-amzblue focus:ring-2 focus:ring-amzblue/15 transition" />
+            <button id="clearSearchBtn" class="hidden absolute end-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-ink p-1" aria-label="Clear search">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+
+            <!-- Live Autocomplete Dropdown -->
+            <div id="searchDropdown"
+              class="hidden absolute start-0 end-0 mt-1.5 max-h-64 overflow-y-auto rounded-xl bg-white border border-slate-200 shadow-xl z-50 divide-y divide-slate-100">
+            </div>
+          </div>
+
+          <!-- Two Side-by-Side Action Buttons -->
+          <div class="grid grid-cols-2 gap-2">
+            <button id="gpsBtn"
+              class="flex items-center justify-center gap-1.5 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 hover:border-amzblue/50 py-2.5 px-3 text-xs font-bold text-ink shadow-sm transition">
+              <svg class="w-4 h-4 text-amzblue shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+              </svg>
+              <span id="gpsBtnLabel">Use My GPS</span>
+            </button>
+
+            <button id="pinModeBtn"
+              class="flex items-center justify-center gap-1.5 rounded-xl bg-amzblue hover:bg-amzbluedark text-white py-2.5 px-3 text-xs font-bold shadow-sm transition">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5"/>
+              </svg>
+              <span id="pinModeLabel">Pin on Map</span>
+            </button>
+          </div>
+
+          <!-- Graceful GPS Blocked Banner -->
+          <div id="gpsBlockedBanner" class="hidden rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 text-[11px] text-amber-900 flex items-start justify-between gap-2">
+            <div id="gpsBlockedText" class="leading-relaxed">
+              <span class="font-bold text-amber-800">GPS blocked by browser/preview</span> — click anywhere on the map or paste coordinates / Google Maps link above.
+            </div>
+            <button id="dismissGpsBanner" class="text-amber-700 hover:text-amber-950 font-bold shrink-0">✕</button>
+          </div>
+        </section>
+
+        <!-- 2. DYNAMIC SERVICEABILITY RESULT CARD -->
+        <section id="resultCardContainer" class="hidden"></section>
+
+        <!-- 3. DARK STORE DIRECTORY (ALL 59 HUBS) -->
+        <section class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-ink">
+              <span id="lblDirectoryTitle">Dark Store Directory</span> (<span id="dirCount">59</span>)
+            </h2>
+            <span id="dirCityBadge" class="text-[11px] font-semibold text-muted">All KSA</span>
+          </div>
+          <div id="branchesList" class="space-y-2"></div>
+        </section>
+
+      </div>
+    </aside>
+
+    <!-- ==================== MAP WORKSPACE ==================== -->
+    <main class="relative flex-1 h-full w-full">
+      <div id="map" class="h-full w-full z-0"></div>
+
+      <!-- Floating Top Controls: City Quick-Jump Pills + Basemap & Layers -->
+      <div class="absolute top-3 start-3 end-3 z-[900] flex items-start justify-between gap-2 pointer-events-none">
+        <!-- City Quick-Jump Pills -->
+        <div id="cityPills"
+          class="pointer-events-auto flex items-center gap-1 overflow-x-auto no-scrollbar p-1 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-lg max-w-[calc(100%-175px)] sm:max-w-[calc(100%-255px)]">
+        </div>
+
+        <!-- Basemap Switcher & Layer Toggles -->
+        <div class="pointer-events-auto flex items-center gap-1.5 shrink-0">
+          <select id="basemapSelect" aria-label="Basemap Style"
+            class="rounded-xl bg-white/95 backdrop-blur-md border border-slate-200 hover:border-amzblue px-2.5 py-2 text-xs font-semibold text-ink shadow-lg focus:outline-none cursor-pointer">
+            <option value="streets" selected>Streets</option>
+            <option value="topo">Topographic</option>
+            <option value="light">Minimal Light</option>
+            <option value="satellite">Satellite</option>
+          </select>
+
+          <button id="layersToggleBtn"
+            class="flex items-center gap-1.5 rounded-xl bg-white/95 backdrop-blur-md border border-slate-200 hover:border-amzblue px-3 py-2 text-xs font-semibold text-ink shadow-lg transition">
+            <svg class="w-4 h-4 text-amzblue" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
+            </svg>
+            <span id="lblLayersBtn" class="hidden sm:inline">Layers</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Floating Layers Popover -->
+      <div id="layersPanel"
+        class="hidden absolute top-16 end-3 z-[950] w-60 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200 p-3.5 shadow-xl space-y-2.5 text-xs">
+        <div id="lblMapLayersTitle" class="font-bold text-ink pb-1.5 border-b border-slate-100">Map Layers</div>
+        <label class="flex items-center justify-between cursor-pointer py-0.5">
+          <span class="flex items-center gap-2 text-ink font-medium">
+            <span class="w-2.5 h-2.5 rounded-full bg-amzblue/30 border border-amzblue inline-block"></span>
+            <span id="lblLayerZones">Coverage Zones (~6 km)</span>
+          </span>
+          <input type="checkbox" id="toggleZones" checked class="accent-amzblue w-4 h-4 rounded" />
+        </label>
+        <label class="flex items-center justify-between cursor-pointer py-0.5">
+          <span class="flex items-center gap-2 text-ink font-medium">
+            <span class="w-2.5 h-2.5 rounded-full bg-amzblue inline-block"></span>
+            <span id="lblLayerStores">Dark Stores (59)</span>
+          </span>
+          <input type="checkbox" id="toggleStores" checked class="accent-amzblue w-4 h-4 rounded" />
+        </label>
+        <label id="districtPinsToggleRow" class="hidden flex items-center justify-between cursor-pointer py-0.5">
+          <span class="flex items-center gap-2 text-ink font-medium">
+            <span class="w-2.5 h-2.5 rounded-full bg-serv inline-block"></span>
+            <span><span id="lblLayerPins">District Pins</span> (<span id="loadedPinCount">0</span>)</span>
+          </span>
+          <input type="checkbox" id="toggleDistrictPins" checked class="accent-serv w-4 h-4 rounded" />
+        </label>
+      </div>
+
+      <!-- Compact Floating Legend -->
+      <div class="hidden sm:flex absolute bottom-4 start-4 z-[850] items-center gap-3 rounded-xl bg-white/95 backdrop-blur-md border border-slate-200 px-3 py-2 text-[11px] font-semibold text-ink shadow-md">
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amzblue"></span> <span id="legDarkStore">Dark Store</span></span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-teal-600"></span> <span id="legAfn">AFN Node</span></span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-600"></span> <span id="legSuper">Superstore</span></span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amzblue/25 border border-amzblue"></span> <span id="legZone">Coverage Zone</span></span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amzblue ring-2 ring-amzblue/30"></span> <span id="legPin">Selected Pin</span></span>
+      </div>
+
+      <!-- Toast Notification -->
+      <div id="toast"
+        class="hidden fixed bottom-5 end-5 z-[1200] max-w-sm rounded-xl bg-ink text-white px-4 py-2.5 text-xs font-semibold shadow-2xl flex items-center gap-2">
+        <span id="toastDot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+        <span id="toastMsg">Ready</span>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 0. BILINGUAL I18N DICTIONARY (ENGLISH & ARABIC)
+    // =========================================================================
+    let currentLang = "en";
+    try {
+      const saved = localStorage.getItem("amz_now_ksa_lang");
+      if (saved === "ar" || saved === "en") currentLang = saved;
+    } catch (e) {}
+
+    const I18N = {
+      en: {
+        pageTitle: "Amazon Now KSA — Coverage & Dark Store Explorer",
+        hdrTitle: "Amazon Now KSA",
+        hdrSubtitle: "Coverage & Dark Store Explorer",
+        hdrStoresLabel: "Dark Stores",
+        hdrCitiesLabel: "11 Cities",
+        hdrDistrictsLabel: "Serviceable Districts",
+        langSwitchText: "العربية",
+        checkLocation: "Check Your Location",
+        clickMapHint: "Click map anytime",
+        searchPlaceholder: "District, city, Hub ID, lat,lng or Maps URL...",
+        useGps: "Use My GPS",
+        pinOnMap: "Pin on Map",
+        tapAnyPoint: "Tap Any Point...",
+        gpsBlockedHtml: `<span class="font-bold text-amber-800">GPS blocked by browser/preview</span> — click anywhere on the map or paste coordinates / Google Maps link above.`,
+        directoryTitle: "Dark Store Directory",
+        noMatch: "No dark stores match your filter.",
+        nearPrefix: "Near",
+        districtsWord: "districts",
+        layersBtn: "Layers",
+        mapLayersTitle: "Map Layers",
+        layerZones: "Coverage Zones (~6 km)",
+        layerStores: "Dark Stores (59)",
+        layerPins: "District Pins",
+        legDarkStore: "Dark Store",
+        legAfn: "AFN Node",
+        legSuper: "Superstore",
+        legZone: "Coverage Zone",
+        legPin: "Selected Pin",
+        basemaps: {
+          streets: "Streets",
+          topo: "Topographic",
+          light: "Minimal Light",
+          satellite: "Satellite"
+        },
+        statusServiceable: "SERVICEABLE",
+        statusEdge: "LIKELY / EDGE COVERAGE",
+        statusOutside: "OUTSIDE COVERAGE",
+        kmUnit: "km",
+        toPrefix: "to",
+        regionStoreId: "Region / Store ID",
+        offerDisc: "Offer Discriminator",
+        closestDistrict: "Closest District",
+        copyCoords: "Copy Coords",
+        top3Nearest: "Top 3 Nearest Dark Stores",
+        openInGmaps: (id) => `Open ${id} in Google Maps`,
+        popupOpenGmaps: "Open in Google Maps",
+        popupRegion: "Region",
+        popupDisc: "Disc",
+        popupMore: (n) => `+${n} more`,
+        verifyCoords: (lat, lng) => `Verify Coordinates: ${lat}, ${lng}`,
+        goBtn: "GO →",
+        hubBadge: "HUB",
+        outsideBadge: "Outside",
+        noSearchResult: "No matching district or hub found. Click anywhere on the map or paste coordinates.",
+        pinnedLocation: (lat, lng) => `Pinned Location (${lat}, ${lng})`,
+        coordsLabel: (lat, lng) => `Coordinates (${lat}, ${lng})`,
+        yourGpsLocation: "Your GPS Location",
+        toastRequestGps: "Requesting GPS location...",
+        toastGpsBlocked: "GPS blocked — click anywhere on the map instead",
+        toastPinPrompt: "Click anywhere on the map to check serviceability",
+        toastCopied: (txt) => `Copied: ${txt}`,
+        toastCopyFailed: "Copy failed",
+        expConfirmedServ: (dist, city, wh) => `Confirmed serviceable in ${dist}, ${city} via ${wh}.`,
+        expConfirmedUnserv: (dist, city, wh, km) => `Verified as unserviceable in ${dist}, ${city}. Nearest hub is ${wh} (${km} km away).`,
+        expCoreZone: (wh, city) => `Within the core 7 km delivery zone of ${wh} (${city}).`,
+        expEdgeZone: (km, wh, city) => `Within ${km} km of ${wh} (${city}). Availability depends on exact street polygon.`,
+        expOutside: (km, wh, city) => `Outside active Amazon Now delivery zones (${km} km from nearest dark store ${wh} in ${city}).`
+      },
+      ar: {
+        pageTitle: "أمازون ناو السعودية — خريطة التغطية ومستودعات التوصيل",
+        hdrTitle: "أمازون ناو السعودية",
+        hdrSubtitle: "خريطة التغطية ومستودعات التوصيل السريع",
+        hdrStoresLabel: "متجر توصيل",
+        hdrCitiesLabel: "11 مدينة",
+        hdrDistrictsLabel: "حي مخدوم",
+        langSwitchText: "English",
+        checkLocation: "تحقق من تغطية موقعك",
+        clickMapHint: "اضغط الخريطة بأي وقت",
+        searchPlaceholder: "ابحث بالحي، المدينة، رمز المتجر، إحداثيات أو رابط خرائط...",
+        useGps: "موقعي (GPS)",
+        pinOnMap: "تحديد بالخريطة",
+        tapAnyPoint: "اضغط أي نقطة...",
+        gpsBlockedHtml: `<span class="font-bold text-amber-800">تم حظر GPS من المتصفح</span> — اضغط على أي مكان في الخريطة أو الصق الإحداثيات / رابط خرائط جوجل بالأعلى.`,
+        directoryTitle: "دليل متاجر التوصيل السريع",
+        noMatch: "لا توجد متاجر مطابقة لبحثك.",
+        nearPrefix: "بالقرب من",
+        districtsWord: "أحياء",
+        layersBtn: "الطبقات",
+        mapLayersTitle: "طبقات الخريطة",
+        layerZones: "نطاقات التغطية (~6 كم)",
+        layerStores: "متاجر التوصيل (59)",
+        layerPins: "نقاط الأحياء",
+        legDarkStore: "متجر توصيل",
+        legAfn: "مركز AFN",
+        legSuper: "سوبر ستور",
+        legZone: "نطاق التغطية",
+        legPin: "الموقع المحدد",
+        basemaps: {
+          streets: "خريطة الشوارع",
+          topo: "طبوغرافية",
+          light: "فاتحة بسيطة",
+          satellite: "القمر الصناعي"
+        },
+        statusServiceable: "مخدوم بالتوصيل السريع",
+        statusEdge: "تغطية محتملة / طرفية",
+        statusOutside: "خارج نطاق التغطية",
+        kmUnit: "كم",
+        toPrefix: "إلى",
+        regionStoreId: "معرّف المنطقة / المتجر",
+        offerDisc: "رمز التمييز (Disc)",
+        closestDistrict: "أقرب حي",
+        copyCoords: "نسخ الإحداثيات",
+        top3Nearest: "أقرب 3 متاجر توصيل",
+        openInGmaps: (id) => `افتح ${id} في خرائط جوجل`,
+        popupOpenGmaps: "افتح في خرائط جوجل",
+        popupRegion: "المنطقة",
+        popupDisc: "الرمز",
+        popupMore: (n) => `+${n} أحياء أخرى`,
+        verifyCoords: (lat, lng) => `فحص الإحداثيات: ${lat}, ${lng}`,
+        goBtn: "فحص ←",
+        hubBadge: "متجر",
+        outsideBadge: "غير مخدوم",
+        noSearchResult: "لم يتم العثور على حي أو متجر مطابق. اضغط على الخريطة أو الصق الإحداثيات.",
+        pinnedLocation: (lat, lng) => `موقع محدد (${lat}, ${lng})`,
+        coordsLabel: (lat, lng) => `إحداثيات (${lat}, ${lng})`,
+        yourGpsLocation: "موقعك الحالي (GPS)",
+        toastRequestGps: "جاري تحديد موقعك عبر GPS...",
+        toastGpsBlocked: "تعذر الوصول لـ GPS — اضغط على أي نقطة بالخريطة بدلاً من ذلك",
+        toastPinPrompt: "اضغط على أي مكان في الخريطة للتحقق من التغطية",
+        toastCopied: (txt) => `تم النسخ: ${txt}`,
+        toastCopyFailed: "تعذر النسخ",
+        expConfirmedServ: (dist, city, wh) => `مؤكد مخدوم في حي ${dist}، ${city} عبر متجر ${wh}.`,
+        expConfirmedUnserv: (dist, city, wh, km) => `تم التحقق أنه غير مخدوم حالياً في ${dist}، ${city}. أقرب متجر هو ${wh} (يبعد ${km} كم).`,
+        expCoreZone: (wh, city) => `ضمن النطاق الأساسي (7 كم) لمتجر ${wh} في ${city}.`,
+        expEdgeZone: (km, wh, city) => `يبعد ${km} كم عن متجر ${wh} في ${city}. يعتمد التوفر على حدود الحي الدقيقة.`,
+        expOutside: (km, wh, city) => `خارج نطاق التوصيل النشط حالياً (يبعد ${km} كم عن أقرب متجر ${wh} في ${city}).`
+      }
+    };
+
+    const CITY_AR = {
+      "All KSA": "كل المملكة",
+      "Riyadh": "الرياض",
+      "Jeddah": "جدة",
+      "Dammam & Khobar": "الدمام والخبر",
+      "Dammam": "الدمام",
+      "Al Khobar": "الخبر",
+      "Dhahran": "الظهران",
+      "Makkah": "مكة المكرمة",
+      "Makkah Al Mukarramah": "مكة المكرمة",
+      "Madinah": "المدينة المنورة",
+      "Al Madinah Al Munawwarah": "المدينة المنورة",
+      "Al Ahsa": "الأحساء",
+      "Al Hufuf": "الهفوف",
+      "Al Mubarraz": "المبرز",
+      "Buraydah": "بريدة",
+      "Al Jubail": "الجبيل",
+      "Al Qatif": "القطيف",
+      "At Taif": "الطائف"
+    };
+
+    const CAP_AR = {
+      "1-Hour Rush": "توصيل خلال ساعة",
+      "Dynamic Rush": "توصيل سريع",
+      "AFN": "مستودع AFN",
+      "UFG": "بقالة سريعة",
+      "Superstore": "سوبر ستور"
+    };
+
+    function t(key) {
+      return I18N[currentLang][key];
+    }
+
+    function trCity(name) {
+      if (currentLang === "ar" && CITY_AR[name]) return CITY_AR[name];
+      return name;
+    }
+
+    function trCap(cap) {
+      if (currentLang === "ar" && CAP_AR[cap]) return CAP_AR[cap];
+      return cap;
+    }
+
+    // =========================================================================
+    // 1. ALL 59 VERIFIED AMAZON NOW KSA DARK STORES (EMBEDDED)
+    // =========================================================================
+    const BRANCHES = [
+      // --- RIYADH (25) ---
+      { warehouseId: "QRC8", city: "Riyadh", metro: "Riyadh", lat: 24.5498, lng: 46.67253, regionId: "15nMAV", disc: "U1JH", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|Al Marwah", districts: ["Riyadh|Dahiyat Namar","Riyadh|Dirab","Riyadh|Okaz","Riyadh|Al Hazm","Riyadh|Al Marwah","Shaqra|Ash Shifa"] },
+      { warehouseId: "QRA5", city: "Riyadh", metro: "Riyadh", lat: 24.725671, lng: 46.827518, regionId: "15n6Oy", disc: "U0LM", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|West Naseem", districts: ["Riyadh|Al Haer","Riyadh|Al Salam","Riyadh|West Naseem","Riyadh|Al Manar","Riyadh|East Naseem","Duruma|An Nahdah"] },
+      { warehouseId: "RYF1", city: "Riyadh", metro: "Riyadh", lat: 24.659078, lng: 46.847127, regionId: "15neoX", disc: "U1UW", type: "AFN", capabilities: ["AFN", "UFG"], closest: "Riyadh|Al Salam", districts: ["Riyadh|Al Haer","Riyadh|Al Rawabi","Riyadh|Al Salam","Riyadh|East Naseem"] },
+      { warehouseId: "QRD5", city: "Riyadh", metro: "Riyadh", lat: 24.590969, lng: 46.767414, regionId: "15nMAr", disc: "U1JM", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|Al Aziziyah", districts: ["Riyadh|Al Masani","Riyadh|Al Aziziyah"] },
+      { warehouseId: "QJA9", city: "Riyadh", metro: "Riyadh", lat: 24.565412, lng: 46.574384, regionId: "15n6QV", disc: "U0M6", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|Tuwaiq", districts: ["Riyadh|Tuwaiq"] },
+      { warehouseId: "QRC1", city: "Riyadh", metro: "Riyadh", lat: 24.691279, lng: 46.707668, regionId: "15nJtD", disc: "U1BW", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Afif|As Sulaymaniyah", districts: ["Riyadh|Namar","Riyadh|Utayqah","Riyadh|Irqah","Afif|As Sulaymaniyah"] },
+      { warehouseId: "QRC9", city: "Riyadh", metro: "Riyadh", lat: 24.726465, lng: 46.669083, regionId: "15nMAa", disc: "U1JI", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|King Fahd", districts: ["Riyadh|Al Uraija","Riyadh|Al Dirah","Riyadh|King Abdullah City For Energy","Riyadh|Al Woroud","Riyadh|King Fahd","Riyadh|Salahuddin","Riyadh|Al Butaiha"] },
+      { warehouseId: "QRA9", city: "Riyadh", metro: "Riyadh", lat: 24.589847, lng: 46.665934, regionId: "15n6PI", disc: "U0LQ", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|Al Suwaidi", districts: ["Riyadh|Shubra","Riyadh|Al Zahrah","Riyadh|Dhahrat Al Badeah","Riyadh|Al Suwaidi","Riyadh|Al Duraihemiyah","Riyadh|Sultanah"] },
+      { warehouseId: "QRA8", city: "Riyadh", metro: "Riyadh", lat: 24.633903, lng: 46.555017, regionId: "15n6PD", disc: "U0LP", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|Dhahrat Laban", districts: ["Riyadh|Dhahrat Laban"] },
+      { warehouseId: "QJA8", city: "Riyadh", metro: "Riyadh", lat: 24.662878, lng: 46.729053, regionId: "15n6QQ", disc: "U0M5", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|Al Dhubbat", districts: ["Riyadh|Al Oud","Riyadh|Al Marqab","Riyadh|Al Murabba","Riyadh|Al Amal","Riyadh|Al Malaz","Riyadh|Al Dhubbat","Riyadh|Thulaim"] },
+      { warehouseId: "QRB6", city: "Riyadh", metro: "Riyadh", lat: 24.664770, lng: 46.699268, regionId: "15n6Ph", disc: "U0LV", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|Al Olaya", districts: ["Riyadh|Al Rafeah","Riyadh|Olaishah","Riyadh|Al Namudhajiyah","Riyadh|Al Mutamarat","Riyadh|Al Olaya"] },
+      { warehouseId: "QRD3", city: "Riyadh", metro: "Riyadh", lat: 24.69041, lng: 46.59654, regionId: "15nMAh", disc: "U1JK", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|Al Khuzama", districts: ["Riyadh|Assafarat","Riyadh|Al Khuzama"] },
+      { warehouseId: "QRB5", city: "Riyadh", metro: "Riyadh", lat: 24.727995, lng: 46.643171, regionId: "15n6Pc", disc: "U0LU", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|Al Muhammadiyah", districts: ["Riyadh|East Umm Al Hamam","Riyadh|West Umm Al Hamam","Riyadh|North Mathar","Riyadh|King Saud University","Riyadh|Al Raed","Riyadh|Al Rahmaniyah","Riyadh|Al Nakheel","Riyadh|Al Muhammadiyah","Riyadh|Al Aqeeq"] },
+      { warehouseId: "QRA6", city: "Riyadh", metro: "Riyadh", lat: 24.69025, lng: 46.76072, regionId: "15n6P3", disc: "U0LN", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|Al Rabwah", districts: ["Riyadh|Jareer","Riyadh|Al Zahra","Riyadh|Al Rabwah","Riyadh|Al Rawabi","Riyadh|Al Fayha","Riyadh|Al Rayan","Riyadh|King Abdullah"] },
+      { warehouseId: "QRB8", city: "Riyadh", metro: "Riyadh", lat: 24.751667, lng: 46.770827, regionId: "15n6Pr", disc: "U0LX", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|King Faisal", districts: ["Riyadh|Al Rawdah","As Sulayyil|Al Andalus","Riyadh|Al Quds","Riyadh|King Faisal"] },
+      { warehouseId: "QRB3", city: "Riyadh", metro: "Riyadh", lat: 24.76373, lng: 46.69779, regionId: "15n6PS", disc: "U0LS", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|Al Taawun", districts: ["Riyadh|Al Mursalat","Riyadh|Al Muruj","Riyadh|Al Nuzha","Riyadh|Al Mughrazat","Riyadh|Al Taawun"] },
+      { warehouseId: "QRC3", city: "Riyadh", metro: "Riyadh", lat: 24.78484, lng: 46.68326, regionId: "15nJtI", disc: "U1BX", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|Al Wadi", districts: ["Riyadh|Al Ghadeer","Riyadh|Al Maseef","Riyadh|Al Nafel","Riyadh|Al Ezdihar","Riyadh|Al Wadi","Riyadh|Al Falah","Riyadh|Al Nada","Riyadh|Imam Mohd Bin Saud Islamic Uni"] },
+      { warehouseId: "QRB7", city: "Riyadh", metro: "Riyadh", lat: 24.777964, lng: 46.78462, regionId: "15n6Pm", disc: "U0LW", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|Ishbiliyah", districts: ["Riyadh|Al Hamra","Riyadh|Al Khaleej","Riyadh|Ishbiliyah"] },
+      { warehouseId: "QRB4", city: "Riyadh", metro: "Riyadh", lat: 24.811006, lng: 46.619830, regionId: "15n6PX", disc: "U0LT", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|Al Yasmeen", districts: ["Riyadh|Al Malqa","Riyadh|Al Sahafah","Riyadh|Al Qairawan","Riyadh|Al Yasmeen"] },
+      { warehouseId: "QRA4", city: "Riyadh", metro: "Riyadh", lat: 24.799562, lng: 46.759354, regionId: "15n6Ot", disc: "U0LL", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|Ghirnatah", districts: ["Riyadh|Al Shohda","Riyadh|Ghirnatah","Riyadh|Al Nakhbah"] },
+      { warehouseId: "QRC4", city: "Riyadh", metro: "Riyadh", lat: 24.812631, lng: 46.734568, regionId: "15nJtN", disc: "U1BY", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|Qurtubah", districts: ["Riyadh|Qurtubah","Riyadh|Al Munisiyah"] },
+      { warehouseId: "RYF2", city: "Riyadh", metro: "Riyadh", lat: 24.843878, lng: 46.760931, regionId: "15neoZ", disc: "U1UX", type: "AFN", capabilities: ["AFN", "UFG"], closest: "Riyadh|Al Munisiyah", districts: ["Riyadh|Qurtubah","Riyadh|Al Munisiyah","Riyadh|Al Rimal"] },
+      { warehouseId: "QRA1", city: "Riyadh", metro: "Riyadh", lat: 24.867443, lng: 46.667378, regionId: "15n6NB", disc: "U0LJ", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|Al Narjis", districts: ["Riyadh|Al Narjis"] },
+      { warehouseId: "QRA7", city: "Riyadh", metro: "Riyadh", lat: 24.853704, lng: 46.790408, regionId: "15n6P8", disc: "U0LO", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|Al Rimal", districts: ["Riyadh|Al Rimal"] },
+      { warehouseId: "QRB1", city: "Riyadh", metro: "Riyadh", lat: 24.792, lng: 46.660, regionId: "15n6PN", disc: "U0LR", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Riyadh|Al Rabie", districts: ["Riyadh|Al Rabie"] },
+
+      // --- JEDDAH (12) ---
+      { warehouseId: "QJA1", city: "Jeddah", metro: "Jeddah", lat: 21.627698, lng: 39.151778, regionId: "15n6Oj", disc: "U0LY", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Jeddah|An Naim", districts: ["Jeddah|Ash Shati","Jeddah|As Salamah","Jeddah|Al Ajwad","Jeddah|An Naim","Jeddah|An Nuzhah","Jeddah|Al Muhammadiyah"] },
+      { warehouseId: "QJC6", city: "Jeddah", metro: "Jeddah", lat: 21.568254, lng: 39.175744, regionId: "15nMBQ", disc: "U1JT", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Jeddah|Al Faisaliyah", districts: ["Jeddah|Al Faisaliyah","Jeddah|Al Bawadi","Jeddah|Ar Rabwah"] },
+      { warehouseId: "QJC8", city: "Jeddah", metro: "Jeddah", lat: 21.419826, lng: 39.293657, regionId: "15nMBa", disc: "U1JV", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Jeddah|Al Amir Fawaz Al Janouby", districts: ["Jeddah|As Sanabel","Jeddah|Prince Abdul Majeed","Jeddah|Al Amir Fawaz Al Janouby","Jeddah|Al Amir Fawaz Ash Shamaly"] },
+      { warehouseId: "QJA5", city: "Jeddah", metro: "Jeddah", lat: 21.514221, lng: 39.239555, regionId: "15n6QB", disc: "U0M2", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Jeddah|As Sulaymaniyah", districts: ["Jeddah|King Abdulaziz University","Jeddah|Abruq Ar Rughamah","Jeddah|Al Naseem","Jeddah|Al Nakhil","Jeddah|Bani Malik","Jeddah|As Sulaymaniyah"] },
+      { warehouseId: "FJD1", city: "Jeddah", metro: "Jeddah", lat: 21.525434, lng: 39.244207, regionId: "15neoe", disc: "U1UZ", type: "AFN", capabilities: ["AFN", "UFG"], closest: "Jeddah|Al Nakhil", districts: ["Jeddah|Abruq Ar Rughamah","Jeddah|Al Naseem","Jeddah|Al Nakhil","Jeddah|Bani Malik","Jeddah|Al Rehab","Jeddah|As Sulaymaniyah"] },
+      { warehouseId: "QJC1", city: "Jeddah", metro: "Jeddah", lat: 21.510486, lng: 39.174895, regionId: "15nJtm", disc: "U1C2", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Jeddah|Ar Ruwais", districts: ["Jeddah|Al Baghdadiyah Al Gharbiyah","Jeddah|Ar Ruwais","Jeddah|Ash Sharafiyah"] },
+      { warehouseId: "QJA4", city: "Jeddah", metro: "Jeddah", lat: 21.561189, lng: 39.202703, regionId: "15n6Q6", disc: "U0M1", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Jeddah|As Safa", districts: ["Jeddah|Al Wadi","Jeddah|Mishrifah","Jeddah|Al Aziziyah","Jeddah|Al Rehab","Jeddah|As Safa"] },
+      { warehouseId: "QJA6", city: "Jeddah", metro: "Jeddah", lat: 21.55883, lng: 39.13974, regionId: "15n6QG", disc: "U0M3", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Jeddah|Ar Rawdah", districts: ["Jeddah|Al Khalidiyah","Jeddah|Ar Rawdah"] },
+      { warehouseId: "QJC7", city: "Jeddah", metro: "Jeddah", lat: 21.606661, lng: 39.12375, regionId: "15nMBV", disc: "U1JU", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Jeddah|An Nahdah", districts: ["Jeddah|Az Zahra","Jeddah|An Nahdah"] },
+      { warehouseId: "QJA3", city: "Jeddah", metro: "Jeddah", lat: 21.767535, lng: 39.221501, regionId: "15n6Q1", disc: "U0M0", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Jeddah|As Salhiyah", districts: ["Jeddah|King Abdulaziz Int Airport","Jeddah|Al Hamadaniyah","Jeddah|As Salhiyah","Jeddah|Ar Rahmanyah"] },
+      { warehouseId: "QMK4", city: "Jeddah", metro: "Jeddah", lat: 21.69569, lng: 39.108815, regionId: "15nJuF", disc: "U1C8", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Jeddah|Al Basatin", districts: ["Jeddah|Al Basatin"] },
+      { warehouseId: "QJA2", city: "Jeddah", metro: "Jeddah", lat: 21.751376, lng: 39.091431, regionId: "15n6Pw", disc: "U0LZ", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Jeddah|Ash Sheraa", districts: ["Jeddah|Abhur Ash Shamaliyah","Jeddah|Al Amwaj","Jeddah|Al Loaloa","Jeddah|Ash Sheraa","Jeddah|Al Yaqoot","Jeddah|Az Zomorod","Jeddah|As Swaryee"] },
+
+      // --- MAKKAH (4) ---
+      { warehouseId: "QMK8", city: "Makkah", metro: "Makkah", lat: 21.358286, lng: 39.868771, regionId: "15nM9w", disc: "U1JA", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Makkah Al Mukarramah|Al Naseem", districts: ["Al Awasiyah|Al Awasiyah","Makkah Al Mukarramah|Al Naseem","Makkah Al Mukarramah|Al Jamiah","Makkah Al Mukarramah|Aba Al Khareet","Makkah Al Mukarramah|Al Mursalat"] },
+      { warehouseId: "QMK1", city: "Makkah", metro: "Makkah", lat: 21.383927, lng: 39.795041, regionId: "15nfe9", disc: "U1B9", type: "SUPERSTORE", capabilities: ["Superstore", "1-Hour Rush", "Dynamic Rush"], closest: "Makkah Al Mukarramah|Ash Shawqiyah", districts: ["Al Awasiyah|Al Awasiyah","Makkah Al Mukarramah|Batha Quraysh","Makkah Al Mukarramah|Al Naseem","Makkah Al Mukarramah|Ash Shawqiyah","Makkah Al Mukarramah|Al Hijrah","Makkah Al Mukarramah|Al Jamiah","Makkah Al Mukarramah|Al Khalidiyah","Makkah Al Mukarramah|Ar Rusayfah","Makkah Al Mukarramah|Jarham","Makkah Al Mukarramah|An Nuzhah","Makkah Al Mukarramah|At Taysir"] },
+      { warehouseId: "QMK7", city: "Makkah", metro: "Makkah", lat: 21.406242, lng: 39.787658, regionId: "15nM9r", disc: "U1J9", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Makkah Al Mukarramah|Ar Rusayfah", districts: ["Makkah Al Mukarramah|Al Khalidiyah","Makkah Al Mukarramah|Ar Rusayfah","Makkah Al Mukarramah|Jarham","Makkah Al Mukarramah|At Tandabawi","Makkah Al Mukarramah|An Nuzhah","Makkah Al Mukarramah|At Taysir"] },
+      { warehouseId: "QMK3", city: "Makkah", metro: "Makkah", lat: 21.47386, lng: 39.937528, regionId: "15nHkU", disc: "U1BB", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Al Amudah|Al Amudah", districts: ["Al Amudah|Al Amudah","Sharai Al Mujahidin|Sharai Al Mujahidin"] },
+
+      // --- DAMMAM & KHOBAR & DHAHRAN (7) ---
+      { warehouseId: "QMK2", city: "Dammam", metro: "Dammam & Khobar", lat: 26.454125, lng: 50.080765, regionId: "15nHkP", disc: "U1BA", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Dammam|Al Hamra", districts: ["Dammam|Ash Sharq","Dammam|An Nahdah","Dammam|Ash Shifa","Dammam|Al Qadisiyah","Dammam|Al Athir","Dammam|Ghirnatah","Dammam|Al Badiyah","Dammam|Al Adamah","Dammam|Al Kuthriah","Dammam|Al Jalawiyah","Dammam|Al Nakhil","Dammam|As Suq","Dammam|Ar Rabie","Dammam|Al Mazruiyah","Dammam|Al Aziziyah","Dammam|As Salam","Sayhat|Az Zuhur","Dammam|Ad Danah","Dammam|Al Muhammadiyah","Dammam|Al Hamra","Dammam|Ash Shati Al Gharbi","Allat|Allat","Sayhat|As Salam","Sayhat|Ghirnatah","Sayhat|Al Kawthar","Sayhat|At Tif"] },
+      { warehouseId: "QMA4", city: "Dammam", metro: "Dammam & Khobar", lat: 26.422218, lng: 50.02478, regionId: "15nK12", disc: "U1D4", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Dammam|An Nur", districts: ["Dammam|Al Anwar","Dammam|Dahiyat Al Malik Fahd","Dammam|An Nuzhah","Dammam|Badr","Dammam|Uhud","Dammam|Ar Rayyan","Dammam|Ad Dabab","Dammam|An Nur","Dammam|An Nasriyah","Dammam|As Sinaiyah","Dammam|Al Fayha","Dammam|Az Zuhur","Dammam|Al Buhayrah"] },
+      { warehouseId: "QJB1", city: "Dammam", metro: "Dammam & Khobar", lat: 26.36973, lng: 50.0805, regionId: "15n6Qa", disc: "U0M7", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Dammam|An Nada", districts: ["Dammam|Taibah","Dammam|Al Manar","Dammam|An Nada","Dammam|Al Faisaliyah","Dammam|Al Wahah","Dammam|Al Jamiyin","Dammam|Al Firdaws"] },
+      { warehouseId: "QMB3", city: "Dhahran", metro: "Dammam & Khobar", lat: 26.345318, lng: 50.146229, regionId: "15nHkF", disc: "U1B8", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Dhahran|Al Qusur", districts: ["Dhahran|Al Jamiah","Dhahran|Al Qusur","Dhahran|Al Haras Al Watani","Dhahran|Tihamah","Dammam|Qasr Al Khalij","Dammam|Al Muntazah"] },
+      { warehouseId: "QMB1", city: "Al Khobar", metro: "Dammam & Khobar", lat: 26.360205, lng: 50.19009, regionId: "15nHk5", disc: "U1B6", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Dammam|Ar Rakah Ash Shamaliyah", districts: ["Dammam|Al Hussam","Dammam|Al Basatin","Dammam|Al Khalidiyah Al Janubiyah","Dammam|Al Khalidiyah Ash Shamaliyah","Dammam|Al Iskan","Dammam|An Nawras","Al Khobar|Al Andalus","Al Khobar|Al Hizam Adh Dhahabi","Al Khobar|Al Jawharah","Al Khobar|Ar Rawabi","Al Khobar|Qurtubah","Al Khobar|Sports City","Al Khobar|Ar Rakah Al Janubiyah","Al Khobar|Al Bahar","Dammam|Ar Rakah Ash Shamaliyah","Dammam|As Safa"] },
+      { warehouseId: "QMA8", city: "Al Khobar", metro: "Dammam & Khobar", lat: 26.175330, lng: 50.156814, regionId: "15nM9X", disc: "U1J5", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Al Khobar|As Sawari", districts: ["Al Khobar|As Sawari","Al Khobar|Al Maha","Al Aziziyah|Al Aziziyah"] },
+      { warehouseId: "QJB2", city: "Al Khobar", metro: "Dammam & Khobar", lat: 26.28992, lng: 50.20682, regionId: "15n6Qf", disc: "U0M8", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Al Khobar|Madinat Al Ummal", districts: ["Al Khobar|Ibn Sina","Al Khobar|Al Iskan","Al Khobar|Ath Thuqbah","Al Khobar|Al Khubar Al Janubiyah","Al Khobar|As Sahil","Al Khobar|Madinat Al Ummal","Al Khobar|Al Khubar Ash Shamaliyah","Al Khobar|Al Olaya","Al Khobar|Al Aqrabiyah","Al Khobar|Al Hizam Al Akhdar","Al Khobar|Al Bandariyah"] },
+
+      // --- AL QATIF (1) ---
+      { warehouseId: "QMA7", city: "Al Qatif", metro: "Al Qatif", lat: 26.568451, lng: 50.010324, regionId: "15nM9S", disc: "U1J4", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Al Qatif|Al Khamisah", districts: ["Al Qatif|Al Azhar","Al Qatif|Halat Mahish","Al Qatif|Al Khamisah","Al Qatif|Al Khuwaildiyah"] },
+
+      // --- AL JUBAIL (2) ---
+      { warehouseId: "QJC3", city: "Al Jubail", metro: "Al Jubail", lat: 26.989298, lng: 49.652727, regionId: "15nJtv", disc: "U1C4", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Al Jubail|Tebah", districts: ["Al Jubail|Al Jawhara","Al Jubail|Al Rawdah","Al Jubail|Al Salam","Al Jubail|Abu Musa Alashary","Al Jubail|Granada","Al Jubail|Tebah","Al Jubail|Al Dabab","Al Jubail|Al Merqab","Al Jubail|Al Dana","Al Jubail|Al Wahah"] },
+      { warehouseId: "QJC2", city: "Al Jubail", metro: "Al Jubail", lat: 27.159068, lng: 49.537317, regionId: "15nJtq", disc: "U1C3", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Al Jubail|Jalmudah", districts: ["Al Jubail|Al Farouq","Al Jubail|Al Quds","Al Jubail|Al Fayha","Al Jubail|Sudayr","Al Jubail|Al Andalus","Al Jubail|Najd","Al Jubail|Jalmudah","Al Jubail|Makkah","Al Jubail|Darin"] },
+
+      // --- MADINAH (3) ---
+      { warehouseId: "QMB4", city: "Madinah", metro: "Madinah", lat: 24.472803, lng: 39.648852, regionId: "15nJu5", disc: "U1C6", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Al Madinah Al Munawwarah|Al Mabuth", districts: ["Al Madinah Al Munawwarah|As Sakb","Al Madinah Al Munawwarah|Raht","Al Madinah Al Munawwarah|Al Jabirah","Al Madinah Al Munawwarah|Wadi Al Battan","Al Madinah Al Munawwarah|Al Hadiqah","Al Madinah Al Munawwarah|Mahzur","Al Madinah Al Munawwarah|Urwah","Al Madinah Al Munawwarah|Al Jamawat","Al Madinah Al Munawwarah|Bani Zafar","Al Madinah Al Munawwarah|Al Iskan","Al Madinah Al Munawwarah|Al Khalidiyah","Al Madinah Al Munawwarah|Josham","Al Madinah Al Munawwarah|Al Masani","Al Madinah Al Munawwarah|Bani Abdul Ashhal","Al Madinah Al Munawwarah|Al Ariyd","Al Madinah Al Munawwarah|Al Mabuth","Al Madinah Al Munawwarah|Masjid Ad Dar","Al Madinah Al Munawwarah|Bani Harithah","Al Madinah Al Munawwarah|Al Uyun","Al Madinah Al Munawwarah|Sayed Ash Shuhada","Al Madinah Al Munawwarah|Al Qalah","Al Madinah Al Munawwarah|Jabal Uhud","Al Madinah Al Munawwarah|Al Hafya","Al Madinah Al Munawwarah|Ad Dar","Al Madinah Al Munawwarah|Ash Shafiyah"] },
+      { warehouseId: "QMB2", city: "Madinah", metro: "Madinah", lat: 24.427606, lng: 39.602236, regionId: "15nHkA", disc: "U1B7", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Al Madinah Al Munawwarah|Al Usbah", districts: ["Al Madinah Al Munawwarah|Bani Bayadah","Al Madinah Al Munawwarah|As Sad","Al Madinah Al Munawwarah|Al Qaswa","Al Madinah Al Munawwarah|Al Usbah","Al Madinah Al Munawwarah|Al Khatim","Al Madinah Al Munawwarah|Al Ihn","Al Madinah Al Munawwarah|Ad Duwaimah","Al Madinah Al Munawwarah|Al Jumah","Al Madinah Al Munawwarah|Ash Shuraybat","Al Madinah Al Munawwarah|Al Wabra","Al Madinah Al Munawwarah|Al Mughaisilah","Al Madinah Al Munawwarah|Qurban"] },
+      { warehouseId: "QMB5", city: "Madinah", metro: "Madinah", lat: 24.450914, lng: 39.520862, regionId: "15nJuA", disc: "U1C7", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Al Madinah Al Munawwarah|As Sikkah Al Hadid", districts: ["Al Madinah Al Munawwarah|Al Aziziyah","Al Madinah Al Munawwarah|As Sikkah Al Hadid","Al Madinah Al Munawwarah|Bir Uthman"] },
+
+      // --- AL AHSA (2) ---
+      { warehouseId: "QMK6", city: "Al Ahsa", metro: "Al Ahsa", lat: 25.35911, lng: 49.590797, regionId: "15nJuP", disc: "U1CA", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Al Hufuf|Al Uwaimiriyah", districts: ["Al Hufuf|Al Iskan 2Nd","Al Hufuf|Al Badriyah","Al Hufuf|Al Hamra 1St","Al Hufuf|Al Jamiyin","Al Hufuf|Mansubi Al Taleem 1St","Al Hufuf|Al Doha","Al Hufuf|Al Iskan 1St","Al Hufuf|King Faisal University 1St","Al Hufuf|Al Wahah","Al Hufuf|Ar Rayyan","Al Hufuf|Al Bandariyah","Al Hufuf|Al Khalidiyah","Al Hufuf|Al Mazrooa 1St","Al Hufuf|Al Hufayrah","Al Hufuf|Ar Ruqaiqah","Al Hufuf|Al Uwaimiriyah","Al Hufuf|Al Nakhil","Al Hufuf|As Sahafah","Al Hufuf|Ladhah","Al Hufuf|Al Omaraa","Al Hufuf|Ayn Musa","Al Hufuf|Al Busairah","Al Hufuf|As Suwaidirah","Al Hufuf|Al Fardus","Al Hufuf|As Saifa","Al Hufuf|Al Faisaliyah 1St","Al Hufuf|Al Luwaymi","Al Ahsa|Juwatha"] },
+      { warehouseId: "QMA3", city: "Al Ahsa", metro: "Al Ahsa", lat: 25.421124, lng: 49.574503, regionId: "15nJu0", disc: "U1C5", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Al Mubarraz|Al Hazm Al Junubi", districts: ["Al Mubarraz|Mahasin Aramco 4Th","Al Mubarraz|Mahasin Aramco 2Nd","Al Mubarraz|As Salam 1St","Al Mubarraz|As Salam 2Nd","Al Mubarraz|Al Masudi","Al Mubarraz|Al Andalus","Al Ahsa|Al Battaliyah","Al Mubarraz|Mahasin 2Nd","Al Mubarraz|Al Hazm Al Junubi","Al Mubarraz|Al Muqabil","Al Mutairifi|Al Mutairifi","Al Mubarraz|Al Itsalat","Al Mubarraz|Al Yarmuk","Al Mubarraz|Ar Rashidyah 3Rd","Al Ahsa|Al Hulaylah","Al Mubarraz|Al Yamamah","Al Khars|Al Khars","Al Mubarraz|Ar Rashidyah 2Nd","Al Mubarraz|Qurtubah","Ash Shaqiq|Ash Shaqiq","Al Mubarraz|Abu Sahbal 1St","Al Mubarraz|Academic Quarter"] },
+
+      // --- BURAYDAH (2) ---
+      { warehouseId: "QRC5", city: "Buraydah", metro: "Buraydah", lat: 26.327499, lng: 43.993023, regionId: "15nJtS", disc: "U1BZ", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Buraydah|Al Naseem", districts: ["Buraydah|Al Lusayb","Buraydah|Al Marwah","Al Lusayb|Al Lusayb","Buraydah|Al Muruj","Buraydah|Rawaq","Buraydah|Al Ghadir","Buraydah|As Sabbakh","As Subakh|As Subakh","Buraydah|As Salam","Buraydah|Khudayra","Buraydah|Ad Dahi","Buraydah|Al Mawta","Buraydah|Al Ujaybah","Buraydah|As Sadah","Buraydah|Al Naseem","Buraydah|Al Basatin","Buraydah|Al Shorouq","Buraydah|Al Humar","Ad Daisah|Ad Daisah","Buraydah|As Safa","Buraydah|Al Qadisiyah","Buraydah|Al Nur","Buraydah|Ar Rabi","As Salmiyah|As Salmiyah","Al Ulayya|Al Ulayya","Buraydah|Al Manar","Buraydah|Al Muntazah","Buraydah|An Naqa","Buraydah|Ash Shiqah","Buraydah|Al Fayziyah","Buraydah|Ar Rabwah","Buraydah|Ar Rabiyah","Buraydah|Al Jazirah","Buraydah|Al Khuzama","Buraydah|Al Hazm"] },
+      { warehouseId: "QRC6", city: "Buraydah", metro: "Buraydah", lat: 26.402171, lng: 43.936328, regionId: "15nJtX", disc: "U1C0", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "Buraydah|Al Ufuq", districts: ["Buraydah|Ar Rawdah","Buraydah|Al Iskan","Buraydah|As Safra","Buraydah|Ar Rayyan","Buraydah|Al Akhdar","Buraydah|An Nahdah","Buraydah|Al Ufuq","Buraydah|Al Wurud","Buraydah|Directions"] },
+
+      // --- AT TAIF (1) ---
+      { warehouseId: "QMK5", city: "At Taif", metro: "At Taif", lat: 21.28933, lng: 40.42242, regionId: "15nJuK", disc: "U1C9", type: "DARK_STORE", capabilities: ["1-Hour Rush", "Dynamic Rush"], closest: "At Taif|Nakhab", districts: ["At Taif|Al Hadaek","At Taif|Nakhab","At Taif|Al Naseem","At Taif|Maashi"] }
+    ];
+
+    const CITY_VIEWS = [
+      { id: "All KSA", label: "All KSA", center: [24.1, 44.5], zoom: 6 },
+      { id: "Riyadh", label: "Riyadh", center: [24.7136, 46.6753], zoom: 11 },
+      { id: "Jeddah", label: "Jeddah", center: [21.585, 39.175], zoom: 11 },
+      { id: "Dammam & Khobar", label: "Dammam & Khobar", center: [26.35, 50.11], zoom: 11 },
+      { id: "Makkah", label: "Makkah", center: [21.405, 39.835], zoom: 12 },
+      { id: "Madinah", label: "Madinah", center: [24.46, 39.61], zoom: 12 },
+      { id: "Al Ahsa", label: "Al Ahsa", center: [25.39, 49.585], zoom: 12 },
+      { id: "Buraydah", label: "Buraydah", center: [26.36, 43.96], zoom: 12 },
+      { id: "Al Jubail", label: "Al Jubail", center: [27.07, 49.60], zoom: 11 },
+      { id: "Al Qatif", label: "Al Qatif", center: [26.565, 50.005], zoom: 13 },
+      { id: "At Taif", label: "At Taif", center: [21.285, 40.42], zoom: 12 }
+    ];
+
+    // Zero-API-key Esri ArcGIS Online raster tile layers (reliable in sandboxed/blob iframes)
+    function createBasemapLayer(styleKey) {
+      if (styleKey === "topo") {
+        return L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", {
+          maxZoom: 19,
+          attribution: "Tiles &copy; Esri"
+        });
+      }
+      if (styleKey === "light") {
+        return L.layerGroup([
+          L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+            maxZoom: 16,
+            attribution: "Tiles &copy; Esri"
+          }),
+          L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {
+            maxZoom: 16
+          })
+        ]);
+      }
+      if (styleKey === "satellite") {
+        return L.layerGroup([
+          L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+            maxZoom: 19,
+            attribution: "Tiles &copy; Esri"
+          }),
+          L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
+            maxZoom: 19
+          })
+        ]);
+      }
+      // Default: Esri World Street Map
+      return L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19,
+        attribution: "Tiles &copy; Esri"
+      });
+    }
+
+    // =========================================================================
+    // 2. STATE & GEOSPATIAL UTILITIES
+    // =========================================================================
+    let activeCity = "All KSA";
+    let pinMode = false;
+    let currentBasemapLayer = null;
+    let userMarker = null;
+    let userLine = null;
+    let highlightedHubId = null;
+    let lastCheckedState = null;
+
+    const branchMarkersById = {};
+    const branchCirclesById = {};
+    let searchableDistricts = [];
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const toRad = d => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function buildEmbeddedDistricts() {
+      const mapSeen = new Map();
+      BRANCHES.forEach(b => {
+        b.districts.forEach(raw => {
+          const parts = raw.split("|");
+          const city = parts[0] || b.city;
+          const district = parts[1] || raw;
+          const key = `${city}|${district}`;
+          if (!mapSeen.has(key)) {
+            mapSeen.set(key, {
+              key,
+              city,
+              district,
+              serviceable: true,
+              primary_warehouse: b.warehouseId,
+              disc: b.disc,
+              lat: b.lat,
+              lng: b.lng,
+              exactCoords: false
+            });
+          }
+        });
+      });
+      searchableDistricts = Array.from(mapSeen.values());
+    }
+
+    function parseLocationInput(raw) {
+      const s = raw.trim();
+      let m = s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+      if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+      m = s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+      if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+      m = s.match(/[?&](?:q|ll|destination)=(-?\d+\.\d+),(-?\d+\.\d+)/);
+      if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+      const nums = s.match(/-?\d+\.\d+/g);
+      if (nums && nums.length >= 2) {
+        const lat = parseFloat(nums[0]);
+        const lng = parseFloat(nums[1]);
+        if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+          return { lat, lng };
+        }
+      }
+      return null;
+    }
+
+    function showToast(msg, type = "info") {
+      const toast = document.getElementById("toast");
+      const dot = document.getElementById("toastDot");
+      document.getElementById("toastMsg").textContent = msg;
+      dot.className = "w-2 h-2 rounded-full shrink-0 " + (
+        type === "error" ? "bg-rose-400" : type === "warn" ? "bg-amber-400" : "bg-emerald-400"
+      );
+      toast.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 3500);
+    }
+
+    function copyTextSafe(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(t("toastCopied")(text), "info");
+      } catch (e) {
+        showToast(t("toastCopyFailed"), "error");
+      }
+      document.body.removeChild(ta);
+    }
+
+    // =========================================================================
+    // 3. LEAFLET MAP INITIALIZATION (ESRI WORLD STREET MAP DEFAULT)
+    // =========================================================================
+    const map = L.map("map", {
+      center: [24.1, 44.5],
+      zoom: 6,
+      zoomControl: false
+    });
+
+    L.control.zoom({ position: "bottomright" }).addTo(map);
+
+    currentBasemapLayer = createBasemapLayer("streets").addTo(map);
+
+    const zonesLayerGroup = L.layerGroup().addTo(map);
+    const storesLayerGroup = L.layerGroup().addTo(map);
+    const districtPinsLayerGroup = L.layerGroup().addTo(map);
+
+    function getHubColor(type) {
+      if (type === "AFN") return "#0D9488";
+      if (type === "SUPERSTORE") return "#D97706";
+      return "#0073FF";
+    }
+
+    function buildStorePopupHtml(b) {
+      const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`;
+      const cleanClosest = b.closest.includes("|") ? b.closest.split("|")[1] : b.closest;
+      const badgeColor = getHubColor(b.type);
+      const isRtl = currentLang === "ar";
+      const dirAttr = isRtl ? 'dir="rtl" style="min-width:225px;text-align:right;"' : 'dir="ltr" style="min-width:225px;text-align:left;"';
+
+      const sampleDists = b.districts.slice(0, 6).map(d => {
+        const name = d.includes("|") ? d.split("|")[1] : d;
+        return `<span style="display:inline-block;padding:2px 6px;margin:2px 2px 0 0;border-radius:6px;background:#ECFDF5;color:#059669;font-size:10px;font-weight:600;">${name}</span>`;
+      }).join("");
+
+      return `
+        <div ${dirAttr}>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span style="background:${badgeColor};color:#fff;padding:2px 8px;border-radius:6px;font-weight:800;font-size:11px;">${b.warehouseId}</span>
+            <span style="font-size:12px;font-weight:700;color:#0F172A;">${trCity(b.city)}</span>
+          </div>
+          <div style="margin-top:6px;font-size:11px;color:#64748B;">
+            ${t("popupRegion")}: <b style="color:#0F172A;font-family:monospace;">${b.regionId}</b> &middot; ${t("popupDisc")}: <b style="color:#0073FF;font-family:monospace;">${b.disc}</b>
+          </div>
+          <div style="margin-top:4px;font-size:11px;color:#64748B;">${t("closestDistrict")}: <b style="color:#0F172A;">${cleanClosest}</b></div>
+          <div style="margin-top:6px;">
+            ${sampleDists}${b.districts.length > 6 ? `<span style="font-size:10px;color:#64748B;"> ${t("popupMore")(b.districts.length - 6)}</span>` : ""}
+          </div>
+          <div style="margin-top:10px;display:flex;gap:6px;">
+            <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
+              style="flex:1;text-align:center;background:#0073FF;color:#fff;padding:6px 10px;border-radius:8px;font-size:11px;font-weight:700;text-decoration:none;">
+              ${t("popupOpenGmaps")}
+            </a>
+          </div>
+        </div>
+      `;
+    }
+
+    function refreshAllPopups() {
+      BRANCHES.forEach(b => {
+        const marker = branchMarkersById[b.warehouseId];
+        if (marker) marker.setPopupContent(buildStorePopupHtml(b));
+      });
+    }
+
+    function createStoreMarkersAndZones() {
+      zonesLayerGroup.clearLayers();
+      storesLayerGroup.clearLayers();
+
+      const boltSvg = `<svg viewBox="0 0 24 24" width="16" height="16" fill="#FFFFFF" xmlns="http://www.w3.org/2000/svg"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>`;
+
+      BRANCHES.forEach(b => {
+        const color = getHubColor(b.type);
+
+        // ~6 km geodesic coverage circle
+        const circle = L.circle([b.lat, b.lng], {
+          radius: 6000,
+          color,
+          fillColor: color,
+          weight: 1.1,
+          opacity: 0.38,
+          fillOpacity: 0.09,
+          interactive: false
+        }).addTo(zonesLayerGroup);
+        branchCirclesById[b.warehouseId] = circle;
+
+        // Custom lightning hub marker
+        const extraClass = b.type === "AFN" ? " afn" : b.type === "SUPERSTORE" ? " superstore" : "";
+        const icon = L.divIcon({
+          className: "",
+          html: `<div class="hub-marker${extraClass}" title="${b.warehouseId} · ${b.city}">${boltSvg}</div>`,
+          iconSize: [32, 32],
+          iconAnchor: [16, 16],
+          popupAnchor: [0, -18]
+        });
+
+        const marker = L.marker([b.lat, b.lng], { icon })
+          .bindPopup(buildStorePopupHtml(b), { maxWidth: 280 })
+          .addTo(storesLayerGroup);
+
+        marker.on("click", (ev) => {
+          L.DomEvent.stopPropagation(ev);
+          selectBranch(b, false);
+        });
+
+        branchMarkersById[b.warehouseId] = marker;
+      });
+    }
+
+    function selectBranch(b, fly = true) {
+      highlightedHubId = b.warehouseId;
+      updateZoneHighlights();
+      if (fly) {
+        map.flyTo([b.lat, b.lng], 13, { duration: 0.85 });
+      }
+      const marker = branchMarkersById[b.warehouseId];
+      if (marker) marker.openPopup();
+
+      const cleanClosest = b.closest.includes("|") ? b.closest.split("|")[1] : b.closest;
+      checkCoordinates(b.lat, b.lng, `${b.warehouseId} — ${trCity(b.city)} (${cleanClosest})`, {
+        serviceable: true,
+        primary_warehouse: b.warehouseId,
+        district: cleanClosest,
+        city: b.city,
+        exactBranch: b
+      }, false);
+    }
+
+    // Highlight the active/nearest dark store's coverage zone circle
+    function updateZoneHighlights() {
+      BRANCHES.forEach(b => {
+        const circle = branchCirclesById[b.warehouseId];
+        if (!circle) return;
+        const isHighlighted = b.warehouseId === highlightedHubId;
+        circle.setStyle({
+          weight: isHighlighted ? 2.5 : 1.1,
+          opacity: isHighlighted ? 0.85 : 0.35,
+          fillOpacity: isHighlighted ? 0.18 : 0.08
+        });
+      });
+    }
+
+    // =========================================================================
+    // 4. SERVICEABILITY CHECKER ENGINE
+    // =========================================================================
+    function checkCoordinates(lat, lng, label = null, matchedDistrict = null, moveCamera = true) {
+      lastCheckedState = { lat, lng, label, matchedDistrict };
+
+      const ranked = BRANCHES
+        .map(b => ({ ...b, distKm: haversineKm(lat, lng, b.lat, b.lng) }))
+        .sort((a, b) => a.distKm - b.distKm);
+
+      const top3 = ranked.slice(0, 3);
+      const nearest = top3[0];
+      const nearestCityLabel = trCity(nearest.city);
+
+      // Determine status badge
+      let status = t("statusOutside");
+      let badgeClasses = "bg-rose-50 text-unserv border-rose-200";
+      let lineColor = "#EF4444";
+      let explanation = t("expOutside")(nearest.distKm.toFixed(1), nearest.warehouseId, nearestCityLabel);
+
+      if (matchedDistrict && matchedDistrict.serviceable) {
+        status = t("statusServiceable");
+        badgeClasses = "bg-emerald-50 text-serv border-emerald-200";
+        lineColor = "#059669";
+        explanation = t("expConfirmedServ")(matchedDistrict.district, trCity(matchedDistrict.city), matchedDistrict.primary_warehouse || nearest.warehouseId);
+      } else if (matchedDistrict && matchedDistrict.serviceable === false) {
+        status = t("statusOutside");
+        badgeClasses = "bg-rose-50 text-unserv border-rose-200";
+        lineColor = "#EF4444";
+        explanation = t("expConfirmedUnserv")(matchedDistrict.district, trCity(matchedDistrict.city), nearest.warehouseId, nearest.distKm.toFixed(1));
+      } else if (nearest.distKm <= 7.0) {
+        status = t("statusServiceable");
+        badgeClasses = "bg-emerald-50 text-serv border-emerald-200";
+        lineColor = "#0073FF";
+        explanation = t("expCoreZone")(nearest.warehouseId, nearestCityLabel);
+      } else if (nearest.distKm <= 14.0) {
+        status = t("statusEdge");
+        badgeClasses = "bg-amber-50 text-edge border-amber-200";
+        lineColor = "#D97706";
+        explanation = t("expEdgeZone")(nearest.distKm.toFixed(1), nearest.warehouseId, nearestCityLabel);
+      }
+
+      highlightedHubId = nearest.warehouseId;
+      updateZoneHighlights();
+
+      // Update User Pulsing Pin
+      if (userMarker) map.removeLayer(userMarker);
+      const pinIcon = L.divIcon({
+        className: "",
+        html: `<div class="user-pin-wrap"><div class="user-pin-ring"></div><div class="user-pin-core"></div></div>`,
+        iconSize: [22, 22],
+        iconAnchor: [11, 11]
+      });
+      userMarker = L.marker([lat, lng], { icon: pinIcon, interactive: false }).addTo(map);
+
+      // Update Dashed Connection Line to the delivering / nearest branch
+      if (userLine) map.removeLayer(userLine);
+      if (nearest.distKm > 0.01) {
+        userLine = L.polyline([[lat, lng], [nearest.lat, nearest.lng]], {
+          color: lineColor,
+          weight: 3,
+          dashArray: "7 6",
+          opacity: 0.92,
+          interactive: false
+        }).addTo(map);
+        userLine.bindTooltip(
+          `${nearest.distKm.toFixed(1)} ${t("kmUnit")} → ${nearest.warehouseId}`,
+          { permanent: false, sticky: true, direction: "center" }
+        );
+      } else {
+        userLine = null;
+      }
+
+      if (moveCamera) {
+        map.flyTo([lat, lng], Math.max(map.getZoom(), 12), { duration: 0.85 });
+      }
+
+      // Render Result Card
+      const capsHtml = nearest.capabilities.map(c =>
+        `<span class="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-700">${trCap(c)}</span>`
+      ).join("");
+
+      const top3Html = top3.map((hub, idx) => {
+        const typeColor = hub.type === "AFN" ? "bg-teal-100 text-teal-800" : hub.type === "SUPERSTORE" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-amzblue";
+        return `
+          <button onclick="selectBranchById('${hub.warehouseId}')"
+            class="w-full text-start flex items-center justify-between px-2.5 py-2 rounded-xl bg-coolbg hover:bg-blue-50 border border-slate-200/80 transition">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-[10px] font-bold text-muted w-3">#${idx + 1}</span>
+              <span class="px-1.5 py-0.5 rounded-md font-extrabold text-[10px] ${typeColor}">${hub.warehouseId}</span>
+              <span class="text-xs font-semibold text-ink truncate">${trCity(hub.city)}</span>
+              <span class="text-[10px] font-mono text-muted">${hub.disc}</span>
+            </div>
+            <span class="text-xs font-bold text-ink shrink-0">${hub.distKm.toFixed(1)} ${t("kmUnit")}</span>
+          </button>
+        `;
+      }).join("");
+
+      const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${nearest.lat},${nearest.lng}`;
+      const cleanClosest = nearest.closest.includes("|") ? nearest.closest.split("|")[1] : nearest.closest;
+      const coordsCopy = `${nearest.lat.toFixed(6)}, ${nearest.lng.toFixed(6)}`;
+
+      const container = document.getElementById("resultCardContainer");
+      container.classList.remove("hidden");
+      container.innerHTML = `
+        <div class="rounded-2xl bg-white border border-slate-200 p-4 space-y-3 shadow-md">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[10px] uppercase tracking-wider text-muted font-bold truncate">${label || `${lat.toFixed(4)}, ${lng.toFixed(4)}`}</div>
+              <div class="mt-1 inline-flex items-center px-2.5 py-1 rounded-full border text-[11px] font-extrabold ${badgeClasses}">
+                ${status}
+              </div>
+            </div>
+            <div class="text-end shrink-0">
+              <div class="text-lg font-extrabold text-ink leading-none">${nearest.distKm.toFixed(1)} <span class="text-xs font-medium text-muted">${t("kmUnit")}</span></div>
+              <div class="text-[10px] text-muted mt-0.5">${t("toPrefix")} ${nearest.warehouseId}</div>
+            </div>
+          </div>
+
+          <p class="text-xs text-slate-600 leading-relaxed">${explanation}</p>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="rounded-xl bg-coolbg border border-slate-200/80 p-2">
+              <div class="text-[10px] text-muted">${t("regionStoreId")}</div>
+              <div class="font-mono font-bold text-ink mt-0.5">${nearest.regionId}</div>
+            </div>
+            <div class="rounded-xl bg-coolbg border border-slate-200/80 p-2">
+              <div class="text-[10px] text-muted">${t("offerDisc")}</div>
+              <div class="font-mono font-bold text-amzblue mt-0.5">${nearest.disc}</div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-[11px] text-muted px-0.5">
+            <span>${t("closestDistrict")}: <b class="text-ink">${cleanClosest}</b></span>
+            <button onclick="copyTextSafe('${coordsCopy}')" class="text-amzblue hover:underline font-semibold">${t("copyCoords")}</button>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5">${capsHtml}</div>
+
+          <div class="space-y-1.5 pt-1 border-t border-slate-100">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-muted">${t("top3Nearest")}</div>
+            ${top3Html}
+          </div>
+
+          <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
+            class="flex items-center justify-center gap-1.5 w-full rounded-xl bg-amzblue hover:bg-amzbluedark text-white font-bold text-xs py-2.5 shadow-sm transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+            </svg>
+            <span>${t("openInGmaps")(nearest.warehouseId)}</span>
+          </a>
+        </div>
+      `;
+    }
+
+    window.selectBranchById = function(whId) {
+      const b = BRANCHES.find(x => x.warehouseId === whId);
+      if (b) selectBranch(b, true);
+    };
+
+    // =========================================================================
+    // 5. CITY QUICK-JUMP PILLS & DARK STORE DIRECTORY
+    // =========================================================================
+    function renderCityPills() {
+      const container = document.getElementById("cityPills");
+      container.innerHTML = "";
+      CITY_VIEWS.forEach(cv => {
+        const btn = document.createElement("button");
+        const isActive = activeCity === cv.id;
+        btn.className = `px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
+          isActive
+            ? "bg-amzblue text-white shadow-sm"
+            : "text-muted hover:bg-slate-100 hover:text-ink"
+        }`;
+        btn.textContent = trCity(cv.label);
+        btn.onclick = () => {
+          activeCity = cv.id;
+          renderCityPills();
+          renderBranchesList();
+          map.flyTo(cv.center, cv.zoom, { duration: 0.85 });
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function renderBranchesList() {
+      const list = document.getElementById("branchesList");
+      const q = (document.getElementById("unifiedSearch").value || "").trim().toLowerCase();
+
+      const filtered = BRANCHES.filter(b => {
+        const metroMatch = activeCity === "All KSA" || b.metro === activeCity;
+        if (!metroMatch) return false;
+        if (!q || parseLocationInput(q)) return true;
+        const cityAr = (CITY_AR[b.city] || "").toLowerCase();
+        const metroAr = (CITY_AR[b.metro] || "").toLowerCase();
+        return (
+          b.warehouseId.toLowerCase().includes(q) ||
+          b.city.toLowerCase().includes(q) ||
+          cityAr.includes(q) ||
+          metroAr.includes(q) ||
+          b.closest.toLowerCase().includes(q) ||
+          b.disc.toLowerCase().includes(q) ||
+          b.districts.some(d => d.toLowerCase().includes(q))
+        );
+      });
+
+      document.getElementById("dirCount").textContent = filtered.length;
+      document.getElementById("dirCityBadge").textContent = trCity(activeCity);
+
+      if (!filtered.length) {
+        list.innerHTML = `<div class="text-center text-xs text-muted py-6 rounded-xl bg-coolbg border border-slate-200/70">${t("noMatch")}</div>`;
+        return;
+      }
+
+      list.innerHTML = "";
+      filtered.forEach(b => {
+        const badgeStyle = b.type === "AFN"
+          ? "bg-teal-100 text-teal-800"
+          : b.type === "SUPERSTORE"
+            ? "bg-amber-100 text-amber-800"
+            : "bg-blue-100 text-amzblue";
+        const cleanClosest = b.closest.includes("|") ? b.closest.split("|")[1] : b.closest;
+
+        const row = document.createElement("button");
+        row.className = "w-full text-start rounded-xl bg-white hover:bg-blue-50/60 border border-slate-200 hover:border-amzblue/50 p-3 transition flex items-center justify-between gap-2 shadow-sm";
+        row.innerHTML = `
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold ${badgeStyle}">${b.warehouseId}</span>
+              <span class="text-xs font-bold text-ink truncate">${trCity(b.city)}</span>
+              <span class="text-[10px] font-mono text-muted">${b.disc}</span>
+            </div>
+            <div class="text-[11px] text-muted mt-1 truncate">${t("nearPrefix")} ${cleanClosest}</div>
+          </div>
+          <div class="text-end shrink-0">
+            <div class="text-xs font-extrabold text-serv">${b.districts.length}</div>
+            <div class="text-[10px] text-muted">${t("districtsWord")}</div>
+          </div>
+        `;
+        row.onclick = () => {
+          selectBranch(b, true);
+          if (window.innerWidth < 768) closeMobileSidebar();
+        };
+        list.appendChild(row);
+      });
+    }
+
+    // =========================================================================
+    // 6. UNIFIED SEARCH & AUTOCOMPLETE (DISTRICTS, HUBS, COORDS, MAPS URLS)
+    // =========================================================================
+    const searchInput = document.getElementById("unifiedSearch");
+    const searchDropdown = document.getElementById("searchDropdown");
+    const clearSearchBtn = document.getElementById("clearSearchBtn");
+
+    searchInput.addEventListener("input", () => {
+      const raw = searchInput.value.trim();
+      const q = raw.toLowerCase();
+      clearSearchBtn.classList.toggle("hidden", !raw);
+      renderBranchesList();
+
+      if (q.length < 2) {
+        searchDropdown.classList.add("hidden");
+        return;
+      }
+
+      searchDropdown.innerHTML = "";
+
+      // Check if user pasted coordinates or Google Maps URL
+      const parsed = parseLocationInput(raw);
+      if (parsed) {
+        const coordBtn = document.createElement("button");
+        coordBtn.className = "w-full text-start px-3 py-2.5 bg-blue-50 hover:bg-blue-100/70 flex items-center justify-between gap-2 transition";
+        coordBtn.innerHTML = `
+          <div class="text-xs font-bold text-amzblue">${t("verifyCoords")(parsed.lat.toFixed(5), parsed.lng.toFixed(5))}</div>
+          <span class="text-[10px] font-extrabold text-amzblue">${t("goBtn")}</span>
+        `;
+        coordBtn.onclick = () => {
+          searchDropdown.classList.add("hidden");
+          checkCoordinates(parsed.lat, parsed.lng, t("coordsLabel")(parsed.lat.toFixed(4), parsed.lng.toFixed(4)));
+        };
+        searchDropdown.appendChild(coordBtn);
+        searchDropdown.classList.remove("hidden");
+        return;
+      }
+
+      const matches = [];
+      BRANCHES.forEach(b => {
+        const cityAr = (CITY_AR[b.city] || "").toLowerCase();
+        if (b.warehouseId.toLowerCase().includes(q) || b.disc.toLowerCase().includes(q) || b.regionId.toLowerCase().includes(q) || cityAr.includes(q)) {
+          matches.push({ kind: "branch", item: b });
+        }
+      });
+
+      searchableDistricts.forEach(d => {
+        const cityAr = (CITY_AR[d.city] || "").toLowerCase();
+        if (d.district.toLowerCase().includes(q) || d.city.toLowerCase().includes(q) || cityAr.includes(q)) {
+          matches.push({ kind: "district", item: d });
+        }
+      });
+
+      const top = matches.slice(0, 10);
+      if (!top.length) {
+        searchDropdown.innerHTML = `<div class="px-3 py-2.5 text-xs text-muted">${t("noSearchResult")}</div>`;
+        searchDropdown.classList.remove("hidden");
+        return;
+      }
+
+      top.forEach(m => {
+        const row = document.createElement("button");
+        row.className = "w-full text-start px-3 py-2.5 hover:bg-blue-50/70 flex items-center justify-between gap-2 transition";
+        if (m.kind === "branch") {
+          const b = m.item;
+          row.innerHTML = `
+            <div class="truncate">
+              <span class="px-1.5 py-0.5 rounded bg-amzblue text-white text-[10px] font-extrabold me-1.5">${b.warehouseId}</span>
+              <span class="text-xs font-bold text-ink">${trCity(b.city)} &middot; ${b.closest.split("|")[1] || b.closest}</span>
+            </div>
+            <span class="text-[10px] font-mono font-bold text-amzblue shrink-0">${t("hubBadge")}</span>
+          `;
+          row.onclick = () => {
+            searchDropdown.classList.add("hidden");
+            searchInput.value = `${b.warehouseId} (${trCity(b.city)})`;
+            selectBranch(b, true);
+          };
+        } else {
+          const d = m.item;
+          row.innerHTML = `
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-ink truncate">${d.district}</div>
+              <div class="text-[10px] text-muted truncate">${trCity(d.city)}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+              d.serviceable ? "bg-emerald-50 text-serv border border-emerald-200" : "bg-slate-100 text-muted"
+            }">${d.serviceable ? d.primary_warehouse : t("outsideBadge")}</span>
+          `;
+          row.onclick = () => {
+            searchDropdown.classList.add("hidden");
+            searchInput.value = `${trCity(d.city)} · ${d.district}`;
+            checkCoordinates(d.lat, d.lng, `${trCity(d.city)} · ${d.district}`, d);
+          };
+        }
+        searchDropdown.appendChild(row);
+      });
+
+      searchDropdown.classList.remove("hidden");
+    });
+
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const parsed = parseLocationInput(searchInput.value);
+        if (parsed) {
+          searchDropdown.classList.add("hidden");
+          checkCoordinates(parsed.lat, parsed.lng, t("coordsLabel")(parsed.lat.toFixed(4), parsed.lng.toFixed(4)));
+        }
+      }
+    });
+
+    clearSearchBtn.addEventListener("click", () => {
+      searchInput.value = "";
+      clearSearchBtn.classList.add("hidden");
+      searchDropdown.classList.add("hidden");
+      renderBranchesList();
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!searchInput.contains(e.target) && !searchDropdown.contains(e.target)) {
+        searchDropdown.classList.add("hidden");
+      }
+    });
+
+    // =========================================================================
+    // 7. GPS, PIN-ON-MAP, BASEMAP SWITCHER, LAYERS & MOBILE DRAWER
+    // =========================================================================
+    const gpsBanner = document.getElementById("gpsBlockedBanner");
+    document.getElementById("dismissGpsBanner").addEventListener("click", () => gpsBanner.classList.add("hidden"));
+
+    document.getElementById("gpsBtn").addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        gpsBanner.classList.remove("hidden");
+        return;
+      }
+      showToast(t("toastRequestGps"), "info");
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          gpsBanner.classList.add("hidden");
+          checkCoordinates(pos.coords.latitude, pos.coords.longitude, t("yourGpsLocation"));
+        },
+        () => {
+          gpsBanner.classList.remove("hidden");
+          showToast(t("toastGpsBlocked"), "warn");
+        },
+        { enableHighAccuracy: true, timeout: 6000 }
+      );
+    });
+
+    const pinModeBtn = document.getElementById("pinModeBtn");
+    pinModeBtn.addEventListener("click", () => {
+      pinMode = !pinMode;
+      document.body.classList.toggle("pin-mode-active", pinMode);
+      document.getElementById("pinModeLabel").textContent = pinMode ? t("tapAnyPoint") : t("pinOnMap");
+      pinModeBtn.classList.toggle("ring-2", pinMode);
+      pinModeBtn.classList.toggle("ring-offset-1", pinMode);
+      pinModeBtn.classList.toggle("ring-amzblue", pinMode);
+      if (pinMode) {
+        showToast(t("toastPinPrompt"), "info");
+        if (window.innerWidth < 768) closeMobileSidebar();
+      }
+    });
+
+    // Clicking anywhere on the map naturally checks that location
+    map.on("click", (e) => {
+      const { lat, lng } = e.latlng;
+      checkCoordinates(lat, lng, t("pinnedLocation")(lat.toFixed(4), lng.toFixed(4)), null, false);
+      if (pinMode) {
+        pinMode = false;
+        document.body.classList.remove("pin-mode-active");
+        document.getElementById("pinModeLabel").textContent = t("pinOnMap");
+        pinModeBtn.classList.remove("ring-2", "ring-offset-1", "ring-amzblue");
+      }
+      if (window.innerWidth < 768) openMobileSidebar();
+    });
+
+    // Basemap Style Switcher
+    document.getElementById("basemapSelect").addEventListener("change", (e) => {
+      if (currentBasemapLayer) map.removeLayer(currentBasemapLayer);
+      currentBasemapLayer = createBasemapLayer(e.target.value).addTo(map);
+    });
+
+    // Layers Popover & Checkboxes
+    const layersToggleBtn = document.getElementById("layersToggleBtn");
+    const layersPanel = document.getElementById("layersPanel");
+    layersToggleBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      layersPanel.classList.toggle("hidden");
+    });
+    document.addEventListener("click", (e) => {
+      if (!layersPanel.contains(e.target) && !layersToggleBtn.contains(e.target)) {
+        layersPanel.classList.add("hidden");
+      }
+    });
+
+    document.getElementById("toggleZones").addEventListener("change", (e) => {
+      if (e.target.checked) map.addLayer(zonesLayerGroup);
+      else map.removeLayer(zonesLayerGroup);
+    });
+    document.getElementById("toggleStores").addEventListener("change", (e) => {
+      if (e.target.checked) map.addLayer(storesLayerGroup);
+      else map.removeLayer(storesLayerGroup);
+    });
+    document.getElementById("toggleDistrictPins").addEventListener("change", (e) => {
+      if (e.target.checked) map.addLayer(districtPinsLayerGroup);
+      else map.removeLayer(districtPinsLayerGroup);
+    });
+
+    // Mobile Sidebar Drawer (RTL & LTR aware)
+    const sidebar = document.getElementById("sidebar");
+    const mobileBackdrop = document.getElementById("mobileBackdrop");
+    let mobileSidebarOpen = false;
+
+    function syncSidebarTransform() {
+      sidebar.classList.remove("-translate-x-full", "translate-x-full", "translate-x-0");
+      if (mobileSidebarOpen) {
+        sidebar.classList.add("translate-x-0");
+      } else {
+        sidebar.classList.add(currentLang === "ar" ? "translate-x-full" : "-translate-x-full");
+      }
+    }
+
+    function openMobileSidebar() {
+      mobileSidebarOpen = true;
+      syncSidebarTransform();
+      mobileBackdrop.classList.remove("hidden");
+    }
+    function closeMobileSidebar() {
+      mobileSidebarOpen = false;
+      syncSidebarTransform();
+      mobileBackdrop.classList.add("hidden");
+    }
+    document.getElementById("mobileMenuBtn").addEventListener("click", () => {
+      if (!mobileSidebarOpen) openMobileSidebar();
+      else closeMobileSidebar();
+    });
+    mobileBackdrop.addEventListener("click", closeMobileSidebar);
+
+    // Language Switcher Logic
+    function applyLanguage(lang) {
+      currentLang = lang === "ar" ? "ar" : "en";
+      try { localStorage.setItem("amz_now_ksa_lang", currentLang); } catch (e) {}
+
+      const isRtl = currentLang === "ar";
+      document.documentElement.lang = currentLang;
+      document.documentElement.dir = isRtl ? "rtl" : "ltr";
+      document.title = t("pageTitle");
+
+      // Header
+      document.getElementById("hdrTitle").textContent = t("hdrTitle");
+      document.getElementById("hdrSubtitle").textContent = t("hdrSubtitle");
+      document.getElementById("hdrStoresLabel").textContent = t("hdrStoresLabel");
+      document.getElementById("hdrCitiesLabel").textContent = t("hdrCitiesLabel");
+      document.getElementById("hdrDistrictsLabel").textContent = t("hdrDistrictsLabel");
+      document.getElementById("langToggleText").textContent = t("langSwitchText");
+
+      // Sidebar
+      document.getElementById("lblCheckLocation").textContent = t("checkLocation");
+      document.getElementById("lblClickMapHint").textContent = t("clickMapHint");
+      document.getElementById("unifiedSearch").placeholder = t("searchPlaceholder");
+      document.getElementById("gpsBtnLabel").textContent = t("useGps");
+      document.getElementById("pinModeLabel").textContent = pinMode ? t("tapAnyPoint") : t("pinOnMap");
+      document.getElementById("gpsBlockedText").innerHTML = t("gpsBlockedHtml");
+      document.getElementById("lblDirectoryTitle").textContent = t("directoryTitle");
+
+      // Map Controls & Legend
+      const bmSelect = document.getElementById("basemapSelect");
+      const bmLabels = t("basemaps");
+      Array.from(bmSelect.options).forEach(opt => {
+        if (bmLabels[opt.value]) opt.textContent = bmLabels[opt.value];
+      });
+      document.getElementById("lblLayersBtn").textContent = t("layersBtn");
+      document.getElementById("lblMapLayersTitle").textContent = t("mapLayersTitle");
+      document.getElementById("lblLayerZones").textContent = t("layerZones");
+      document.getElementById("lblLayerStores").textContent = t("layerStores");
+      document.getElementById("lblLayerPins").textContent = t("layerPins");
+      document.getElementById("legDarkStore").textContent = t("legDarkStore");
+      document.getElementById("legAfn").textContent = t("legAfn");
+      document.getElementById("legSuper").textContent = t("legSuper");
+      document.getElementById("legZone").textContent = t("legZone");
+      document.getElementById("legPin").textContent = t("legPin");
+
+      syncSidebarTransform();
+      renderCityPills();
+      renderBranchesList();
+      refreshAllPopups();
+
+      if (lastCheckedState) {
+        checkCoordinates(
+          lastCheckedState.lat,
+          lastCheckedState.lng,
+          lastCheckedState.label,
+          lastCheckedState.matchedDistrict,
+          false
+        );
+      }
+      setTimeout(() => map.invalidateSize(), 150);
+    }
+
+    document.getElementById("langToggleBtn").addEventListener("click", () => {
+      applyLanguage(currentLang === "en" ? "ar" : "en");
+    });
+
+    window.addEventListener("resize", () => {
+      setTimeout(() => map.invalidateSize(), 200);
+    });
+
+    // =========================================================================
+    // 8. SILENT OPTIONAL ENHANCEMENT (district_serviceabilityV2.json)
+    // =========================================================================
+    async function tryLoadOptionalDistricts() {
+      try {
+        const res = await fetch("./district_serviceabilityV2.json");
+        if (!res.ok) return;
+        const data = await res.json();
+        const enhancedList = [];
+        districtPinsLayerGroup.clearLayers();
+
+        Object.entries(data).forEach(([key, rec]) => {
+          const coords = rec.probe_coords;
+          if (!coords || coords.length < 2) return;
+          const parts = key.split("|");
+          const city = rec.address_details?.city || parts[0] || "";
+          const district = rec.address_details?.district || parts[1] || "";
+          const serviceable = Boolean(rec.serviceable);
+
+          const item = {
+            key,
+            city,
+            district,
+            serviceable,
+            primary_warehouse: rec.primary_warehouse || null,
+            disc: rec.offerListingDiscriminator || null,
+            lat: coords[0],
+            lng: coords[1],
+            exactCoords: true
+          };
+          enhancedList.push(item);
+
+          const pin = L.circleMarker([coords[0], coords[1]], {
+            radius: serviceable ? 4.5 : 3.5,
+            color: "#FFFFFF",
+            weight: 1.2,
+            fillColor: serviceable ? "#059669" : "#94A3B8",
+            fillOpacity: serviceable ? 0.85 : 0.55
+          }).addTo(districtPinsLayerGroup);
+
+          pin.on("click", (ev) => {
+            L.DomEvent.stopPropagation(ev);
+            checkCoordinates(coords[0], coords[1], `${city} · ${district}`, item, false);
+          });
+        });
+
+        if (enhancedList.length) {
+          searchableDistricts = enhancedList;
+          document.getElementById("loadedPinCount").textContent = enhancedList.length;
+          document.getElementById("districtPinsToggleRow").classList.remove("hidden");
+          const servCount = enhancedList.filter(d => d.serviceable).length;
+          document.getElementById("hdrDistricts").textContent = servCount;
+        }
+      } catch (e) {
+        // Silently ignore when hosted standalone without the optional JSON file
+      }
+    }
+
+    // =========================================================================
+    // 9. BOOTSTRAP
+    // =========================================================================
+    window.addEventListener("load", () => {
+      try {
+        buildEmbeddedDistricts();
+        createStoreMarkersAndZones();
+        applyLanguage(currentLang);
+        tryLoadOptionalDistricts();
+        setTimeout(() => map.invalidateSize(), 150);
+      } catch (err) {
+        console.error("Initialization error:", err);
+        showToast("Map initialization issue — check console", "error");
+      }
+    });
+  </script>
+</body>
+</html>
